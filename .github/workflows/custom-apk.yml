@@ -1,0 +1,165 @@
+name: Build Liquid Remote APK (fast, prebuilt core)
+
+on:
+  workflow_dispatch:
+    inputs:
+      core_version:
+        description: "RustDesk release tag to borrow the prebuilt librustdesk.so from"
+        required: true
+        default: "1.5.3"
+
+env:
+  FLUTTER_VERSION: "3.24.5"
+  RUST_VERSION: "1.75"
+  FRB_VERSION: "1.80.1"
+  CARGO_EXPAND_VERSION: "1.0.95"
+  NDK_VERSION: "r28c"
+  JAVA_VERSION: "17"
+
+jobs:
+  build-arm64:
+    name: Flutter UI + prebuilt Rust core (arm64-v8a)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+
+    steps:
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: false
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: true
+          swap-storage: false
+
+      - name: Checkout source (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang cmake curl gcc-multilib git g++ g++-multilib \
+            libayatana-appindicator3-dev libasound2-dev libc6-dev libclang-dev \
+            libunwind-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+            libgtk-3-dev libpulse-dev libva-dev libxcb-randr0-dev \
+            libxcb-shape0-dev libxcb-xfixes0-dev libxdo-dev libxfixes-dev \
+            llvm-dev nasm ninja-build pkg-config tree wget unzip
+
+      - name: Setup Java ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform 36
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" || true
+
+      - name: Setup Flutter ${{ env.FLUTTER_VERSION }}
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Patch Flutter (best effort)
+        run: |
+          FLUTTER_DIR="$(dirname "$(dirname "$(which flutter)")")"
+          cd "$FLUTTER_DIR"
+          git apply "$GITHUB_WORKSPACE/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff" \
+            && echo "patch applied" || echo "patch skipped (already fixed or incompatible)"
+
+      - name: Setup NDK ${{ env.NDK_VERSION }}
+        id: setup-ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: ${{ env.NDK_VERSION }}
+          add-to-path: true
+
+      - name: Setup Rust ${{ env.RUST_VERSION }}
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          components: rustfmt
+
+      - name: Cache codegen cargo binaries
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin
+          key: codegen-bin-${{ env.RUST_VERSION }}-frb${{ env.FRB_VERSION }}-expand${{ env.CARGO_EXPAND_VERSION }}
+
+      - name: Install bridge codegen tools
+        run: |
+          cargo install cargo-expand --version ${{ env.CARGO_EXPAND_VERSION }} --locked
+          cargo install flutter_rust_bridge_codegen --version ${{ env.FRB_VERSION }} --features uuid --locked
+
+      - name: Flutter pub get
+        working-directory: flutter
+        run: flutter pub get
+
+      - name: Generate flutter-rust bridge files
+        run: |
+          set -e
+          "$HOME/.cargo/bin/flutter_rust_bridge_codegen" \
+            --rust-input ./src/flutter_ffi.rs \
+            --dart-output ./flutter/lib/generated_bridge.dart \
+            --c-output ./flutter/macos/Runner/bridge_generated.h
+          cp ./flutter/macos/Runner/bridge_generated.h ./flutter/ios/Runner/bridge_generated.h
+          echo "generated:"
+          ls -l ./flutter/lib/generated_bridge.dart ./src/bridge_generated.rs
+
+      - name: Fetch cargo metadata dependencies (Gradle calls cargo metadata)
+        run: cargo fetch --locked
+
+      - name: Borrow prebuilt Rust core from official APK
+        env:
+          CORE_VERSION: ${{ inputs.core_version }}
+        run: |
+          set -e
+          URL="https://github.com/rustdesk/rustdesk/releases/download/${CORE_VERSION}/rustdesk-${CORE_VERSION}-aarch64-signed.apk"
+          echo "Downloading $URL"
+          curl -fL --retry 3 -o /tmp/rustdesk-core.apk "$URL"
+          mkdir -p /tmp/rdlib
+          unzip -o -q /tmp/rustdesk-core.apk 'lib/arm64-v8a/*' -d /tmp/rdlib
+          JNIDIR="flutter/android/app/src/main/jniLibs/arm64-v8a"
+          mkdir -p "$JNIDIR"
+          cp /tmp/rdlib/lib/arm64-v8a/librustdesk.so "$JNIDIR/librustdesk.so"
+          cp /tmp/rdlib/lib/arm64-v8a/libc++_shared.so "$JNIDIR/libc++_shared.so"
+          ls -lh "$JNIDIR"
+
+      - name: Configure Gradle (more heap + debug signing)
+        run: |
+          sed -i "s/org.gradle.jvmargs=-Xmx1024M/org.gradle.jvmargs=-Xmx2g/g" ./flutter/android/gradle.properties
+          sed -i "s/signingConfigs.release/signingConfigs.debug/g" ./flutter/android/app/build.gradle
+
+      - name: Build arm64 APK
+        working-directory: flutter
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+          ANDROID_NDK_ROOT: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Collect APK
+        run: |
+          set -e
+          mkdir -p dist
+          SRC="flutter/build/app/outputs/flutter-apk/app-release.apk"
+          ls -lh "$SRC"
+          cp "$SRC" "dist/liquid-remote-${{ inputs.core_version }}-arm64.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: liquid-remote-${{ inputs.core_version }}-arm64-apk
+          path: dist/*.apk
+          retention-days: 90

@@ -57,13 +57,21 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android platform 36
+      - name: Ensure Android SDK packages (runner preinstalled)
         run: |
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" || true
+          echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
+          SM=""
+          for p in "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager; do
+            if [ -x "$p" ]; then SM="$p"; break; fi
+          done
+          echo "sdkmanager=$SM"
+          if [ -n "$SM" ]; then
+            yes | "$SM" --licenses >/dev/null 2>&1 || true
+            "$SM" "platform-tools" "platforms;android-36" || true
+            "$SM" "build-tools;36.0.0" || true
+          fi
+          echo "platforms:"; ls "$ANDROID_HOME/platforms" 2>/dev/null || true
+          echo "build-tools:"; ls "$ANDROID_HOME/build-tools" 2>/dev/null || true
 
       - name: Setup Flutter ${{ env.FLUTTER_VERSION }}
         uses: subosito/flutter-action@v2

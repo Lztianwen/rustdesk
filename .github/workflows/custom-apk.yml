@@ -108,8 +108,15 @@ jobs:
 
       - name: Install bridge codegen tools
         run: |
-          cargo install cargo-expand --version ${{ env.CARGO_EXPAND_VERSION }} --locked
-          cargo install flutter_rust_bridge_codegen --version ${{ env.FRB_VERSION }} --features uuid --locked
+          # Cache (~/.cargo/bin) may already contain these binaries; cargo
+          # install is not idempotent when only bin/ is restored and fails
+          # with "binary already exists in destination", so skip if present.
+          if [ ! -x "$HOME/.cargo/bin/cargo-expand" ]; then
+            cargo install cargo-expand --version ${{ env.CARGO_EXPAND_VERSION }} --locked
+          fi
+          if [ ! -x "$HOME/.cargo/bin/flutter_rust_bridge_codegen" ]; then
+            cargo install flutter_rust_bridge_codegen --version ${{ env.FRB_VERSION }} --features uuid --locked
+          fi
 
       - name: Flutter pub get
         working-directory: flutter

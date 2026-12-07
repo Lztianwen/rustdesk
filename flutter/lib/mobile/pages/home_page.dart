@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/mobile/pages/server_page.dart';
 import 'package:flutter_hbb/mobile/pages/settings_page.dart';
@@ -61,6 +63,16 @@ class HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final activeColor = MyTheme.accent;
+    final inactiveColor =
+        isDark ? const Color(0xFF9AA6BD) : const Color(0xFF8A94A6);
+    final glassColor =
+        isDark ? const Color(0x99141B2D) : const Color(0xB3FFFFFF);
+    final glassBorder = isDark
+        ? Colors.white.withOpacity(0.12)
+        : Colors.white.withOpacity(0.9);
+
     return WillPopScope(
         onWillPop: () async {
           if (_selectedIndex != 0) {
@@ -73,37 +85,153 @@ class HomePageState extends State<HomePage> {
           return false;
         },
         child: Scaffold(
-          // backgroundColor: MyTheme.grayBg,
           appBar: AppBar(
             centerTitle: true,
             title: appTitle(),
             actions: _pages.elementAt(_selectedIndex).appBarActions,
           ),
-          bottomNavigationBar: BottomNavigationBar(
-            key: navigationBarKey,
-            items: _pages
-                .map((page) =>
-                    BottomNavigationBarItem(icon: page.icon, label: page.title))
-                .toList(),
-            currentIndex: _selectedIndex,
-            type: BottomNavigationBarType.fixed,
-            selectedItemColor: MyTheme.accent, //
-            unselectedItemColor: MyTheme.darkGray,
-            onTap: (index) => setState(() {
-              // close chat overlay when go chat page
-              if (_selectedIndex != index) {
-                _selectedIndex = index;
-                if (isChatPageCurrentTab) {
-                  gFFI.chatModel.hideChatIconOverlay();
-                  gFFI.chatModel.hideChatWindowOverlay();
-                  gFFI.chatModel.mobileClearClientUnread(
-                      gFFI.chatModel.currentKey.connId);
-                }
-              }
-            }),
+          bottomNavigationBar: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Compatibility shim: chat_model.dart and server_page.dart read
+              // navigationBarKey.currentWidget as a BottomNavigationBar and use
+              // currentIndex / onTap. Keep the real bar mounted but invisible;
+              // the visible UI is the glass bar below.
+              Offstage(
+                offstage: true,
+                child: BottomNavigationBar(
+                  key: navigationBarKey,
+                  currentIndex: _selectedIndex,
+                  type: BottomNavigationBarType.fixed,
+                  items: _pages
+                      .map((page) => BottomNavigationBarItem(
+                          icon: page.icon, label: page.title))
+                      .toList(),
+                  onTap: _onTabTap,
+                ),
+              ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(26),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                      child: Container(
+                        height: 64,
+                        decoration: BoxDecoration(
+                          color: glassColor,
+                          borderRadius: BorderRadius.circular(26),
+                          border: Border.all(color: glassBorder, width: 1),
+                          boxShadow: isDark
+                              ? const [
+                                  BoxShadow(
+                                      color: Color(0x66000000),
+                                      blurRadius: 26,
+                                      offset: Offset(0, 12))
+                                ]
+                              : const [
+                                  BoxShadow(
+                                      color: Color(0x22234696),
+                                      blurRadius: 24,
+                                      offset: Offset(0, 10))
+                                ],
+                        ),
+                        child: Row(
+                          children: List<Widget>.generate(
+                              _pages.length,
+                              (i) => _buildGlassItem(
+                                  i, activeColor, inactiveColor)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
           body: _pages.elementAt(_selectedIndex),
         ));
+  }
+
+  Widget _buildGlassItem(
+      int index, Color activeColor, Color inactiveColor) {
+    final selected = index == _selectedIndex;
+    final page = _pages[index];
+    final label = _tabLabel(page);
+    final Widget icon =
+        page is ChatPage ? page.icon : Icon(_tabIcon(page), size: 23);
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _onTabTap(index),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 13, vertical: 4),
+              decoration: BoxDecoration(
+                color: selected
+                    ? activeColor.withOpacity(0.14)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: IconTheme(
+                data: IconThemeData(
+                  color: selected ? activeColor : inactiveColor,
+                  size: 23,
+                ),
+                child: icon,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 10.5,
+                height: 1.0,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? activeColor : inactiveColor,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _tabLabel(PageShape p) {
+    if (p is ConnectionPage) return '我的设备';
+    if (p is ServerPage) return '远程协助';
+    if (p is ChatPage) return '消息';
+    if (p is SettingsPage) return '我的';
+    return p.title;
+  }
+
+  IconData _tabIcon(PageShape p) {
+    if (p is ConnectionPage) return Icons.devices;
+    if (p is ServerPage) return Icons.support_agent;
+    if (p is SettingsPage) return Icons.person;
+    return Icons.circle;
+  }
+
+  void _onTabTap(int index) {
+    if (_selectedIndex == index) return;
+    setState(() {
+      _selectedIndex = index;
+    });
+    // close chat overlay when go chat page
+    if (isChatPageCurrentTab) {
+      gFFI.chatModel.hideChatIconOverlay();
+      gFFI.chatModel.hideChatWindowOverlay();
+      gFFI.chatModel.mobileClearClientUnread(
+          gFFI.chatModel.currentKey.connId);
+    }
   }
 
   Widget appTitle() {

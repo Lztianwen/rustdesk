@@ -1120,7 +1120,91 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
         ),
       ],
     );
-    return settings;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildMeHeader(context),
+        Expanded(child: settings),
+      ],
+    );
+  }
+
+  Widget _buildMeHeader(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final foreground =
+        isDark ? const Color(0xFFEAF1FF) : const Color(0xFF0E1A2E);
+    final subColor =
+        isDark ? const Color(0xFF9DABC8) : const Color(0xFF586A86);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 6, 18, 14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: () {
+          if (gFFI.userModel.userName.value.isEmpty) {
+            loginDialog();
+          } else {
+            logOutConfirmDialog();
+          }
+        },
+        child: Row(
+          children: [
+            Obx(() {
+              final avatar =
+                  bind.mainResolveAvatarUrl(avatar: gFFI.userModel.avatar.value);
+              final img = buildAvatarWidget(
+                avatar: avatar,
+                size: 62,
+                borderRadius: null,
+                fallback: const Icon(Icons.person, color: Colors.white, size: 32),
+              );
+              return Container(
+                width: 62,
+                height: 62,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF6AA2FF), Color(0xFF2F6BFF)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                        color: const Color(0x332F6BFF),
+                        blurRadius: 14,
+                        offset: const Offset(0, 6))
+                  ],
+                ),
+                child: ClipOval(child: img ?? const SizedBox()),
+              );
+            }),
+            const SizedBox(width: 15),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Obx(() => Text(
+                        gFFI.userModel.userName.value.isEmpty
+                            ? translate('Login')
+                            : gFFI.userModel.accountLabelWithHandle,
+                        style: TextStyle(
+                            fontSize: 21,
+                            fontWeight: FontWeight.w800,
+                            color: foreground),
+                      )),
+                  const SizedBox(height: 6),
+                  Text('ID: $_myId',
+                      style: TextStyle(fontSize: 13, color: subColor)),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right,
+                color: isDark
+                    ? const Color(0xFF6B7A99)
+                    : const Color(0xFF8494AD)),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<bool> canStartOnBoot() async {

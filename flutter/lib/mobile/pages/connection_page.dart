@@ -151,11 +151,12 @@ class _ConnectionPageState extends State<ConnectionPage> {
     final w = SizedBox(
       height: 84,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
         child: Ink(
           decoration: BoxDecoration(
             color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.all(Radius.circular(13)),
+            borderRadius: BorderRadius.all(Radius.circular(22)),
+            border: Border.all(color: const Color(0x14234696), width: 1),
           ),
           child: Row(
             children: <Widget>[

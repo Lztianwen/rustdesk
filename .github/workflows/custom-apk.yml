@@ -122,6 +122,10 @@ jobs:
         working-directory: flutter
         run: flutter pub get
 
+      - name: Patch settings_ui rounded cards
+        working-directory: flutter
+        run: python3 tool/patch_settings_ui.py
+
       - name: Generate flutter-rust bridge files
         run: |
           set -e

@@ -374,10 +374,20 @@ class MyTheme {
     useMaterial3: false,
     brightness: Brightness.light,
     hoverColor: Color.fromARGB(255, 224, 224, 224),
-    scaffoldBackgroundColor: Colors.white,
+    scaffoldBackgroundColor: Color(0xFFE3EDFA),
     dialogBackgroundColor: Colors.white,
+    dividerColor: Color(0x1414346E),
     appBarTheme: AppBarTheme(
       shadowColor: Colors.transparent,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      foregroundColor: Color(0xFF0E1A2E),
+      iconTheme: IconThemeData(color: Color(0xFF0E1A2E)),
+      titleTextStyle: TextStyle(
+          color: Color(0xFF0E1A2E),
+          fontSize: 19,
+          fontWeight: FontWeight.w800),
     ),
     dialogTheme: DialogTheme(
       elevation: 15,
@@ -407,8 +417,8 @@ class MyTheme {
         bodyMedium:
             TextStyle(fontSize: 14, color: Colors.black87, height: 1.25),
         labelLarge: TextStyle(fontSize: 16.0, color: MyTheme.accent80)),
-    cardColor: grayBg,
-    hintColor: Color(0xFFAAAAAA),
+    cardColor: Color(0xFFFFFFFF),
+    hintColor: Color(0xFF8494AD),
     visualDensity: VisualDensity.adaptivePlatformDensity,
     tabBarTheme: const TabBarTheme(
       labelColor: Colors.black87,
@@ -452,7 +462,9 @@ class MyTheme {
         style:
             MenuStyle(backgroundColor: MaterialStatePropertyAll(Colors.white))),
     colorScheme: ColorScheme.light(
-        primary: Colors.blue, secondary: accent, background: grayBg),
+        primary: accent,
+        secondary: accent,
+        background: Color(0xFFE3EDFA)),
     popupMenuTheme: PopupMenuThemeData(
         color: Colors.white,
         shape: RoundedRectangleBorder(
@@ -472,10 +484,20 @@ class MyTheme {
     useMaterial3: false,
     brightness: Brightness.dark,
     hoverColor: Color.fromARGB(255, 45, 46, 53),
-    scaffoldBackgroundColor: Color(0xFF18191E),
-    dialogBackgroundColor: Color(0xFF18191E),
+    scaffoldBackgroundColor: Color(0xFF070B16),
+    dialogBackgroundColor: Color(0xFF101728),
+    dividerColor: Color(0x14FFFFFF),
     appBarTheme: AppBarTheme(
       shadowColor: Colors.transparent,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      foregroundColor: Color(0xFFEAF1FF),
+      iconTheme: IconThemeData(color: Color(0xFFEAF1FF)),
+      titleTextStyle: TextStyle(
+          color: Color(0xFFEAF1FF),
+          fontSize: 19,
+          fontWeight: FontWeight.w800),
     ),
     dialogTheme: DialogTheme(
       elevation: 15,
@@ -509,7 +531,7 @@ class MyTheme {
         color: accent80,
       ),
     ),
-    cardColor: Color(0xFF24252B),
+    cardColor: Color(0xFF141B2D),
     visualDensity: VisualDensity.adaptivePlatformDensity,
     tabBarTheme: const TabBarTheme(
       labelColor: Colors.white70,
@@ -560,9 +582,9 @@ class MyTheme {
         style: MenuStyle(
             backgroundColor: MaterialStatePropertyAll(Color(0xFF121212)))),
     colorScheme: ColorScheme.dark(
-      primary: Colors.blue,
+      primary: accent,
       secondary: accent,
-      background: Color(0xFF24252B),
+      background: Color(0xFF070B16),
     ),
     popupMenuTheme: PopupMenuThemeData(
         shape: RoundedRectangleBorder(

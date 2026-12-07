@@ -734,6 +734,20 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
     final hideSecuritySettings =
         bind.mainGetBuildinOption(key: kOptionHideSecuritySetting) == 'Y';
     final settings = SettingsList(
+      lightTheme: const SettingsThemeData(
+        settingsListBackground: Colors.transparent,
+        settingsSectionBackground: Color(0xFFFFFFFF),
+        titleTextColor: Color(0xFF586A86),
+        dividerColor: Color(0x1414346E),
+        leadingIconsColor: Color(0xFF2F6BFF),
+      ),
+      darkTheme: const SettingsThemeData(
+        settingsListBackground: Colors.transparent,
+        settingsSectionBackground: Color(0xFF141B2D),
+        titleTextColor: Color(0xFF9DABC8),
+        dividerColor: Color(0x14FFFFFF),
+        leadingIconsColor: Color(0xFF8AB2FF),
+      ),
       sections: [
         customClientSection,
         if (!bind.isDisableAccount())

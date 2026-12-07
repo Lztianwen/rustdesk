@@ -72,22 +72,53 @@ class HomePageState extends State<HomePage> {
     final glassBorder = isDark
         ? Colors.white.withOpacity(0.12)
         : Colors.white.withOpacity(0.9);
+    final foreground =
+        isDark ? const Color(0xFFEAF1FF) : const Color(0xFF0E1A2E);
+    final chatLive = isChatPageCurrentTab &&
+        gFFI.chatModel.currentUser != null &&
+        gFFI.chatModel.currentKey.peerId.isNotEmpty;
 
     return WillPopScope(
-        onWillPop: () async {
-          if (_selectedIndex != 0) {
-            setState(() {
-              _selectedIndex = 0;
-            });
-          } else {
-            return true;
-          }
-          return false;
-        },
+      onWillPop: () async {
+        if (_selectedIndex != 0) {
+          setState(() {
+            _selectedIndex = 0;
+          });
+        } else {
+          return true;
+        }
+        return false;
+      },
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: isDark
+                ? const [Color(0xFF0A1122), Color(0xFF05070F)]
+                : const [Color(0xFFEAF2FE), Color(0xFFDCE8F8)],
+          ),
+        ),
         child: Scaffold(
+          backgroundColor: Colors.transparent,
           appBar: AppBar(
-            centerTitle: true,
-            title: appTitle(),
+            centerTitle: false,
+            titleSpacing: 18,
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            foregroundColor: foreground,
+            title: chatLive
+                ? appTitle()
+                : Text(
+                    _tabLabel(_pages[_selectedIndex]),
+                    style: TextStyle(
+                      fontSize: 27,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.4,
+                      color: foreground,
+                    ),
+                  ),
             actions: _pages.elementAt(_selectedIndex).appBarActions,
           ),
           bottomNavigationBar: Column(
@@ -152,7 +183,9 @@ class HomePageState extends State<HomePage> {
             ],
           ),
           body: _pages.elementAt(_selectedIndex),
-        ));
+        ),
+      ),
+    );
   }
 
   Widget _buildGlassItem(
